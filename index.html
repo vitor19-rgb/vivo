@@ -1,0 +1,606 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Logistich - Monitoramento de Entregas</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    
+    <script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
+
+    <style>
+        :root {
+            --cor-fundo: #f4f7f6;
+            --cor-card: #ffffff;
+            --cor-texto-principal: #111827;
+            --cor-texto-secundario: #4b5563;
+            --cor-primaria: #2563eb; 
+            --cor-primaria-hover: #1d4ed8;
+            --cor-sucesso: #059669;
+            --cor-sucesso-fundo: #d1fae5;
+            --cor-alerta: #dc2626;
+            --cor-alerta-fundo: #fee2e2;
+            --cor-borda: #e5e7eb;
+            --fonte-principal: 'Poppins', sans-serif;
+            --sombra-leve: 0 1px 3px rgba(0,0,0,0.05);
+            --sombra-modal: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: var(--fonte-principal); }
+
+        body { background-color: var(--cor-fundo); color: var(--cor-texto-principal); line-height: 1.6; font-size: 16px; }
+
+        header { background-color: var(--cor-card); padding: 16px 48px; border-bottom: 1px solid var(--cor-borda); display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 100; box-shadow: var(--sombra-leve); }
+        header h1 { font-size: 24px; font-weight: 700; color: var(--cor-primaria); letter-spacing: -0.5px; }
+
+        nav.menu-categorias { display: flex; gap: 32px; align-items: center; }
+        nav.menu-categorias a { text-decoration: none; color: var(--cor-texto-secundario); font-weight: 500; font-size: 15px; transition: all 0.2s ease; }
+        nav.menu-categorias a:hover { color: var(--cor-primaria); }
+        nav.menu-categorias a.ativo { color: var(--cor-primaria); font-weight: 600; position: relative; }
+        nav.menu-categorias a.ativo::after { content: ''; position: absolute; bottom: -20px; left: 0; width: 100%; height: 3px; background-color: var(--cor-primaria); border-radius: 3px 3px 0 0; }
+
+        main { padding: 32px 48px; max-width: 1600px; margin: 0 auto; }
+
+        .secao-kpi { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; margin-bottom: 32px; }
+        .card-kpi { background: var(--cor-card); padding: 24px; border-radius: 12px; border: 1px solid var(--cor-borda); box-shadow: var(--sombra-leve); border-left: 4px solid var(--cor-primaria); }
+        .card-kpi.alerta { border-left-color: var(--cor-alerta); }
+        .card-kpi .titulo { display: block; font-size: 14px; color: var(--cor-texto-secundario); font-weight: 500; text-transform: uppercase; margin-bottom: 8px;}
+        .card-kpi .valor { font-size: 32px; font-weight: 700; color: var(--cor-texto-principal); line-height: 1;}
+
+        .barra-acoes { display: flex; justify-content: space-between; align-items: center; background: var(--cor-card); padding: 20px 24px; border-radius: 12px 12px 0 0; border: 1px solid var(--cor-borda); border-bottom: none; flex-wrap: wrap; gap: 16px; }
+        .botoes-principais { display: flex; gap: 12px; align-items: center; }
+        .filtros-organizacao { display: flex; gap: 16px; flex-wrap: wrap; align-items: flex-end; }
+
+        label { display: block; font-size: 12px; font-weight: 600; color: var(--cor-texto-secundario); text-transform: uppercase; margin-bottom: 6px; }
+        select, input { padding: 10px 14px; border-radius: 8px; border: 1px solid var(--cor-borda); font-size: 14px; outline: none; background: #f9fafb; transition: 0.2s; }
+        select:focus, input:focus { border-color: var(--cor-primaria); background: #fff; box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1); }
+        
+        button { background: var(--cor-primaria); color: #fff; border: none; padding: 10px 20px; border-radius: 8px; font-size: 14px; font-weight: 600; cursor: pointer; transition: 0.2s; height: 42px; display: flex; align-items: center; gap: 8px; justify-content: center;}
+        button:hover { background: var(--cor-primaria-hover); }
+        button.secundario { background: #fff; color: var(--cor-texto-principal); border: 1px solid var(--cor-borda); }
+        button.secundario:hover { background: var(--cor-fundo); }
+        
+        button.perigo { background: var(--cor-alerta); color: white; border: none; }
+        button.perigo:hover { background: #b91c1c; }
+        
+        button.excel { background: #107c41; color: white; border: none; }
+        button.excel:hover { background: #0c5e31; }
+
+        .btn-icone { padding: 10px; width: 42px; height: 42px; }
+
+        .dropdown-check { position: relative; display: inline-block; min-width: 200px; }
+        .dropdown-btn { width: 100%; background: #f9fafb; border: 1px solid var(--cor-borda); padding: 10px 14px; border-radius: 8px; text-align: left; cursor: pointer; font-size: 14px; color: var(--cor-texto-principal); height: 42px; display: flex; align-items: center; justify-content: space-between; user-select: none; }
+        .dropdown-btn::after { content: '▼'; font-size: 10px; color: var(--cor-texto-secundario); }
+        .dropdown-content { display: none; position: absolute; background-color: white; min-width: 100%; box-shadow: var(--sombra-modal); z-index: 10; border: 1px solid var(--cor-borda); border-radius: 8px; max-height: 250px; overflow-y: auto; top: 100%; left: 0; margin-top: 4px; padding: 8px 0; }
+        .dropdown-content.show { display: block; }
+        .dropdown-content label { display: flex; align-items: center; padding: 8px 16px; font-size: 13px; font-weight: 500; cursor: pointer; margin: 0; text-transform: none; color: var(--cor-texto-principal); transition: 0.2s; }
+        .dropdown-content label:hover { background-color: #f4f7f6; }
+        .dropdown-content input[type="checkbox"] { margin-right: 10px; width: 16px; height: 16px; accent-color: var(--cor-primaria); cursor: pointer; }
+        .linha-divisoria { height: 1px; background-color: var(--cor-borda); margin: 4px 0; }
+
+        .tabela-container { background: var(--cor-card); border: 1px solid var(--cor-borda); border-radius: 0 0 12px 12px; overflow-x: auto; box-shadow: var(--sombra-leve); }
+        table { width: 100%; border-collapse: collapse; text-align: left; }
+        th { background: #f9fafb; padding: 16px 24px; font-size: 13px; font-weight: 600; color: var(--cor-texto-secundario); text-transform: uppercase; border-bottom: 1px solid var(--cor-borda); }
+        td { padding: 16px 24px; border-bottom: 1px solid var(--cor-borda); font-size: 14px; }
+        tbody tr:hover { background: #f9fafb; }
+        
+        .linha-atrasada { background-color: rgba(254, 226, 226, 0.4); }
+        .badge { padding: 6px 12px; border-radius: 20px; font-size: 12px; font-weight: 600; }
+        .badge-atraso { background: var(--cor-alerta-fundo); color: var(--cor-alerta); }
+        .badge-prazo { background: var(--cor-sucesso-fundo); color: var(--cor-sucesso); }
+
+        .coluna-check { display: none; width: 50px; text-align: center; }
+        .tabela-container.modo-exclusao .coluna-check { display: table-cell; }
+        .check-item { width: 18px; height: 18px; accent-color: var(--cor-alerta); cursor: pointer; }
+
+        .paginacao { display: flex; justify-content: flex-end; align-items: center; padding: 16px 24px; background: var(--cor-card); border-top: 1px solid var(--cor-borda); gap: 12px; }
+        .paginacao span { font-size: 14px; color: var(--cor-texto-secundario); font-weight: 500; }
+        .btn-paginacao { background: white; color: var(--cor-texto-principal); border: 1px solid var(--cor-borda); padding: 8px 12px; border-radius: 6px; cursor: pointer; font-size: 14px; font-weight: 500; transition: 0.2s; height: auto;}
+        .btn-paginacao:hover:not(:disabled) { background: var(--cor-fundo); }
+        .btn-paginacao:disabled { opacity: 0.5; cursor: not-allowed; }
+
+        .modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(17, 24, 39, 0.6); display: none; justify-content: center; align-items: center; z-index: 1000; backdrop-filter: blur(4px); }
+        .modal-overlay.ativo { display: flex; animation: fadeIn 0.2s ease; }
+        .modal-conteudo { background: var(--cor-card); width: 100%; max-width: 500px; border-radius: 16px; padding: 32px; box-shadow: var(--sombra-modal); }
+
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; }
+        .modal-header h2 { font-size: 20px; font-weight: 600; }
+        .btn-fechar { background: transparent; border: none; font-size: 24px; color: var(--cor-texto-secundario); cursor: pointer; padding: 0; height: auto; line-height: 1; width: auto; }
+        .btn-fechar:hover { color: var(--cor-alerta); background: transparent; }
+
+        .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+        .form-acoes { display: flex; justify-content: flex-end; gap: 12px; margin-top: 32px; }
+        .texto-confirmacao { font-size: 16px; color: var(--cor-texto-secundario); margin-bottom: 24px; }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>Logistich</h1>
+        <nav class="menu-categorias">
+            <a href="index.html" class="ativo">Monitoramento de Entregas</a>
+            <a href="comparador.html">Comparador de Transportadoras</a>
+        </nav>
+    </header>
+
+    <main>
+        <div class="secao-kpi">
+            <div class="card-kpi">
+                <span class="titulo">Total Registrado (Filtro Atual)</span>
+                <span class="valor" id="kpiTotal">0</span>
+            </div>
+            <div class="card-kpi alerta">
+                <span class="titulo">Entregas em Atraso</span>
+                <span class="valor" id="kpiAtrasadas">0</span>
+            </div>
+            <div class="card-kpi">
+                <span class="titulo">Dias Acumulados de Atraso</span>
+                <span class="valor" id="kpiDiasAtraso">0</span>
+            </div>
+        </div>
+
+        <div>
+            <div class="barra-acoes">
+                <div class="botoes-principais">
+                    <button onclick="abrirModal()">+ Adicionar Entrega</button>
+                    <button class="excel" onclick="exportarParaExcel()" title="Exportar para Excel (.xlsx) com Filtros Nativos">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="16" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
+                        Exportar Excel
+                    </button>
+                    <button id="btnLixeira" class="secundario btn-icone" onclick="cliqueLixeira()" title="Excluir Itens">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/>
+                        </svg>
+                    </button>
+                </div>
+
+                <div class="filtros-organizacao">
+                    <div class="dropdown-check" id="dropdownRegiao">
+                        <label>Filtro por Região</label>
+                        <div class="dropdown-btn" onclick="toggleDropdown('listaRegiao')">Selecionar Regiões</div>
+                        <div class="dropdown-content" id="listaRegiao">
+                            <label><input type="checkbox" id="checkTodasRegioes" checked onchange="toggleTodas('checkTodasRegioes', 'check-regiao')"> Todas as Regiões</label>
+                            <div class="linha-divisoria"></div>
+                            <div id="containerChecksRegioes"></div>
+                        </div>
+                    </div>
+
+                    <div class="dropdown-check" id="dropdownEmpresa">
+                        <label>Filtro por Empresa</label>
+                        <div class="dropdown-btn" onclick="toggleDropdown('listaEmpresa')">Selecionar Empresas</div>
+                        <div class="dropdown-content" id="listaEmpresa">
+                            <label><input type="checkbox" id="checkTodasEmpresas" checked onchange="toggleTodas('checkTodasEmpresas', 'check-empresa')"> Todas as Empresas</label>
+                            <div class="linha-divisoria"></div>
+                            <div id="containerChecksEmpresas"></div>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label>Organizar</label>
+                        <select id="ordenacao" onchange="atualizarDashboard()">
+                            <option value="idDesc">Mais Recentes</option>
+                            <option value="idAsc">Mais Antigos</option>
+                            <option value="maiorAtraso">Maior Atraso (Crítico)</option>
+                            <option value="menorAtraso">Menor Atraso</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+
+            <div class="tabela-container" id="tabelaContainer">
+                <table>
+                    <thead>
+                        <tr>
+                            <th class="coluna-check">
+                                <input type="checkbox" class="check-item" id="checkSelecionarTodosTabela" onchange="toggleSelecionarTodosTabela()">
+                            </th>
+                            <th>ID</th>
+                            <th>Transportadora</th>
+                            <th>Região</th>
+                            <th>Prazo (Dias)</th>
+                            <th>Dias Reais</th>
+                            <th>Atraso</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody id="corpoTabela"></tbody>
+                </table>
+                <div class="paginacao" id="containerPaginacao">
+                    </div>
+            </div>
+        </div>
+    </main>
+
+    <div id="modalNovaEntrega" class="modal-overlay">
+        <div class="modal-conteudo">
+            <div class="modal-header">
+                <h2>Registrar Nova Entrega</h2>
+                <button class="btn-fechar" onclick="fecharModal()">&times;</button>
+            </div>
+            
+            <form id="formNovaEntrega">
+                <div class="form-grid">
+                    <div>
+                        <label>Código ID</label>
+                        <input type="number" id="inputID" required placeholder="Ex: 311">
+                    </div>
+                    <div>
+                        <label>Transportadora</label>
+                        <input type="text" id="inputTransp" required placeholder="Ex: RotaMax">
+                    </div>
+                </div>
+                
+                <div style="margin-bottom: 16px;">
+                    <label>Região Operacional</label>
+                    <select id="inputRegiao" required style="width: 100%; height: 42px;">
+                        <option value="Norte">Norte</option>
+                        <option value="Nordeste">Nordeste</option>
+                        <option value="Centro-Oeste">Centro-Oeste</option>
+                        <option value="Sudeste">Sudeste</option>
+                        <option value="Sul">Sul</option>
+                    </select>
+                </div>
+
+                <div class="form-grid">
+                    <div>
+                        <label>Prazo Previsto (Dias)</label>
+                        <input type="number" id="inputPrazo" required min="1">
+                    </div>
+                    <div>
+                        <label>Tempo Real (Dias)</label>
+                        <input type="number" id="inputReais" required min="1">
+                    </div>
+                </div>
+
+                <div class="form-acoes">
+                    <button type="button" class="secundario" onclick="fecharModal()">Cancelar</button>
+                    <button type="submit">Salvar Registro</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div id="modalConfirmacao" class="modal-overlay">
+        <div class="modal-conteudo">
+            <div class="modal-header">
+                <h2 style="color: var(--cor-alerta);">Você deseja continuar?</h2>
+                <button class="btn-fechar" onclick="fecharConfirmacao()">&times;</button>
+            </div>
+            <p class="texto-confirmacao">Essa ação irá excluir os itens selecionados permanentemente. Não é possível desfazer.</p>
+            <div class="form-acoes">
+                <button type="button" class="secundario" onclick="fecharConfirmacao()">Cancelar</button>
+                <button type="button" class="perigo" onclick="confirmarExclusao()">Excluir Itens</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let baseDeDados = [];
+        let dadosAtuais = []; 
+        let modoExclusao = false;
+        
+        let paginaAtual = 1;
+        const itensPorPagina = 10;
+
+        function toggleDropdown(id) {
+            document.getElementById(id).classList.toggle("show");
+        }
+
+        window.addEventListener('click', function(event) {
+            if (!event.target.closest('.dropdown-check')) {
+                document.querySelectorAll('.dropdown-content').forEach(dd => {
+                    dd.classList.remove('show');
+                });
+            }
+        });
+
+        function toggleTodas(idMestre, classeFilho) {
+            const checkTodas = document.getElementById(idMestre);
+            const checkboxes = document.querySelectorAll(`.${classeFilho}`);
+            checkboxes.forEach(cb => cb.checked = checkTodas.checked);
+            atualizarDashboard();
+        }
+
+        function verificarTodas(idMestre, classeFilho) {
+            const checkTodas = document.getElementById(idMestre);
+            const checkboxes = document.querySelectorAll(`.${classeFilho}`);
+            const todosMarcados = Array.from(checkboxes).every(cb => cb.checked);
+            checkTodas.checked = todosMarcados;
+            atualizarDashboard();
+        }
+
+        function abrirModal() { document.getElementById('modalNovaEntrega').classList.add('ativo'); }
+        function fecharModal() { document.getElementById('modalNovaEntrega').classList.remove('ativo'); document.getElementById('formNovaEntrega').reset(); }
+        function fecharConfirmacao() { document.getElementById('modalConfirmacao').classList.remove('ativo'); }
+
+        function cliqueLixeira() {
+            if (!modoExclusao) {
+                modoExclusao = true;
+                const btn = document.getElementById('btnLixeira');
+                btn.classList.remove('secundario');
+                btn.classList.add('perigo');
+                btn.style.width = 'auto';
+                btn.innerHTML = `
+                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg>
+                    Confirmar Exclusão
+                `;
+                document.getElementById('tabelaContainer').classList.add('modo-exclusao');
+                
+                document.getElementById('checkSelecionarTodosTabela').checked = false;
+                document.querySelectorAll('.check-tabela-linha').forEach(cb => cb.checked = false);
+            } else {
+                const selecionados = document.querySelectorAll('.check-tabela-linha:checked');
+                if (selecionados.length > 0) {
+                    document.getElementById('modalConfirmacao').classList.add('ativo');
+                } else {
+                    cancelarModoExclusao();
+                }
+            }
+        }
+
+        function cancelarModoExclusao() {
+            modoExclusao = false;
+            const btn = document.getElementById('btnLixeira');
+            btn.classList.remove('perigo');
+            btn.classList.add('secundario');
+            btn.style.width = '42px';
+            btn.innerHTML = `
+                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg>
+            `;
+            document.getElementById('tabelaContainer').classList.remove('modo-exclusao');
+        }
+
+        function confirmarExclusao() {
+            const selecionados = document.querySelectorAll('.check-tabela-linha:checked');
+            const idsParaExcluir = Array.from(selecionados).map(cb => parseInt(cb.value));
+
+            baseDeDados = baseDeDados.filter(item => !idsParaExcluir.includes(item.idEntrega));
+            salvarBancoDados();
+            
+            fecharConfirmacao();
+            cancelarModoExclusao();
+            inicializarApp();
+        }
+
+        function toggleSelecionarTodosTabela() {
+            const mestre = document.getElementById('checkSelecionarTodosTabela');
+            const checkboxes = document.querySelectorAll('.check-tabela-linha');
+            checkboxes.forEach(cb => cb.checked = mestre.checked);
+        }
+
+        function carregarBancoDados() {
+            const dadosSalvos = localStorage.getItem('logistichBD_v8');
+            if (dadosSalvos) {
+                baseDeDados = JSON.parse(dadosSalvos);
+            } else {
+                baseDeDados = [
+                    { idEntrega: 301, transportadora: "RotaMax", regiao: "Sudeste", prazoDias: 3, diasReais: 7 },
+                    { idEntrega: 302, transportadora: "ViaCargo", regiao: "Sul", prazoDias: 5, diasReais: 5 },
+                    { idEntrega: 303, transportadora: "FlashLog", regiao: "Nordeste", prazoDias: 4, diasReais: 9 },
+                    { idEntrega: 304, transportadora: "RotaMax", regiao: "Norte", prazoDias: 6, diasReais: 4 },
+                    { idEntrega: 305, transportadora: "ViaCargo", regiao: "Centro-Oeste", prazoDias: 2, diasReais: 6 },
+                    { idEntrega: 306, transportadora: "FlashLog", regiao: "Sul", prazoDias: 5, diasReais: 12 },
+                    { idEntrega: 307, transportadora: "RotaMax", regiao: "Sul", prazoDias: 6, diasReais: 9 },
+                    { idEntrega: 308, transportadora: "ViaCargo", regiao: "Sudeste", prazoDias: 3, diasReais: 4 },
+                    { idEntrega: 309, transportadora: "FlashLog", regiao: "Norte", prazoDias: 5, diasReais: 5 },
+                    { idEntrega: 310, transportadora: "ViaCargo", regiao: "Nordeste", prazoDias: 4, diasReais: 8 },
+                    { idEntrega: 311, transportadora: "RotaMax", regiao: "Centro-Oeste", prazoDias: 4, diasReais: 4 },
+                    { idEntrega: 312, transportadora: "FlashLog", regiao: "Sudeste", prazoDias: 2, diasReais: 5 },
+                    { idEntrega: 313, transportadora: "ViaCargo", regiao: "Norte", prazoDias: 7, diasReais: 6 },
+                    { idEntrega: 314, transportadora: "LogiRápida", regiao: "Sul", prazoDias: 3, diasReais: 3 },
+                    { idEntrega: 315, transportadora: "RotaMax", regiao: "Nordeste", prazoDias: 5, diasReais: 8 },
+                    { idEntrega: 316, transportadora: "ViaCargo", regiao: "Sudeste", prazoDias: 4, diasReais: 4 },
+                    { idEntrega: 317, transportadora: "FlashLog", regiao: "Centro-Oeste", prazoDias: 3, diasReais: 5 },
+                    { idEntrega: 318, transportadora: "LogiRápida", regiao: "Norte", prazoDias: 6, diasReais: 9 },
+                    { idEntrega: 319, transportadora: "RotaMax", regiao: "Sul", prazoDias: 4, diasReais: 2 },
+                    { idEntrega: 320, transportadora: "ViaCargo", regiao: "Nordeste", prazoDias: 5, diasReais: 5 },
+                    { idEntrega: 321, transportadora: "FlashLog", regiao: "Sudeste", prazoDias: 2, diasReais: 3 },
+                    { idEntrega: 322, transportadora: "LogiRápida", regiao: "Centro-Oeste", prazoDias: 3, diasReais: 4 },
+                    { idEntrega: 323, transportadora: "RotaMax", regiao: "Norte", prazoDias: 5, diasReais: 5 },
+                    { idEntrega: 324, transportadora: "ViaCargo", regiao: "Sul", prazoDias: 4, diasReais: 7 },
+                    { idEntrega: 325, transportadora: "FlashLog", regiao: "Nordeste", prazoDias: 6, diasReais: 8 },
+                    { idEntrega: 326, transportadora: "LogiRápida", regiao: "Sudeste", prazoDias: 3, diasReais: 3 },
+                    { idEntrega: 327, transportadora: "RotaMax", regiao: "Centro-Oeste", prazoDias: 4, diasReais: 6 },
+                    { idEntrega: 328, transportadora: "ViaCargo", regiao: "Norte", prazoDias: 7, diasReais: 7 },
+                    { idEntrega: 329, transportadora: "FlashLog", regiao: "Sul", prazoDias: 2, diasReais: 4 },
+                    { idEntrega: 330, transportadora: "LogiRápida", regiao: "Nordeste", prazoDias: 5, diasReais: 6 }
+                ];
+                salvarBancoDados();
+            }
+        }
+
+        function salvarBancoDados() {
+            localStorage.setItem('logistichBD_v8', JSON.stringify(baseDeDados));
+        }
+
+        window.addEventListener("DOMContentLoaded", () => {
+            carregarBancoDados();
+            inicializarApp();
+            document.getElementById("formNovaEntrega").addEventListener("submit", adicionarEntrega);
+        });
+
+        function inicializarApp() {
+            processarAtrasos();
+            preencherOpcoesFiltros();
+            atualizarDashboard();
+        }
+
+        function processarAtrasos() {
+            baseDeDados = baseDeDados.map(item => {
+                const atraso = item.diasReais > item.prazoDias ? item.diasReais - item.prazoDias : 0;
+                return { ...item, atraso };
+            });
+        }
+
+        function adicionarEntrega(evento) {
+            evento.preventDefault();
+            
+            const novaEntrega = {
+                idEntrega: parseInt(document.getElementById("inputID").value),
+                transportadora: document.getElementById("inputTransp").value.trim(),
+                regiao: document.getElementById("inputRegiao").value,
+                prazoDias: parseInt(document.getElementById("inputPrazo").value),
+                diasReais: parseInt(document.getElementById("inputReais").value)
+            };
+
+            if (baseDeDados.some(item => item.idEntrega === novaEntrega.idEntrega)) {
+                alert("Erro: Este ID já está cadastrado.");
+                return;
+            }
+
+            baseDeDados.push(novaEntrega);
+            salvarBancoDados();
+            
+            fecharModal();
+            inicializarApp(); 
+        }
+
+        function preencherOpcoesFiltros() {
+            const containerRegioes = document.getElementById("containerChecksRegioes");
+            const containerEmpresas = document.getElementById("containerChecksEmpresas");
+            
+            containerRegioes.innerHTML = '';
+            containerEmpresas.innerHTML = '';
+
+            const regioesUnicas = [...new Set(baseDeDados.map(i => i.regiao))].sort();
+            const empresasUnicas = [...new Set(baseDeDados.map(i => i.transportadora))].sort();
+
+            regioesUnicas.forEach(regiao => {
+                containerRegioes.innerHTML += `<label><input type="checkbox" class="check-regiao" value="${regiao}" checked onchange="verificarTodas('checkTodasRegioes', 'check-regiao')"> ${regiao}</label>`;
+            });
+
+            empresasUnicas.forEach(empresa => {
+                containerEmpresas.innerHTML += `<label><input type="checkbox" class="check-empresa" value="${empresa}" checked onchange="verificarTodas('checkTodasEmpresas', 'check-empresa')"> ${empresa}</label>`;
+            });
+
+            document.getElementById('checkTodasRegioes').checked = true;
+            document.getElementById('checkTodasEmpresas').checked = true;
+        }
+
+        function atualizarDashboard() {
+            const checksRegiao = document.querySelectorAll('.check-regiao:checked');
+            const regioesSelecionadas = Array.from(checksRegiao).map(cb => cb.value);
+
+            const checksEmpresa = document.querySelectorAll('.check-empresa:checked');
+            const empresasSelecionadas = Array.from(checksEmpresa).map(cb => cb.value);
+
+            const valOrdenacao = document.getElementById("ordenacao").value;
+
+            dadosAtuais = baseDeDados.filter(item => {
+                const bateRegiao = regioesSelecionadas.includes(item.regiao);
+                const bateEmpresa = empresasSelecionadas.includes(item.transportadora);
+                return bateRegiao && bateEmpresa;
+            });
+
+            if (valOrdenacao === "idDesc") {
+                dadosAtuais.sort((a, b) => b.idEntrega - a.idEntrega);
+            } else if (valOrdenacao === "idAsc") {
+                dadosAtuais.sort((a, b) => a.idEntrega - b.idEntrega);
+            } else if (valOrdenacao === "maiorAtraso") {
+                dadosAtuais.sort((a, b) => b.atraso - a.atraso);
+            } else if (valOrdenacao === "menorAtraso") {
+                dadosAtuais.sort((a, b) => a.atraso - b.atraso);
+            }
+
+            document.querySelector('#dropdownRegiao .dropdown-btn').innerHTML = regioesSelecionadas.length === document.querySelectorAll('.check-regiao').length ? 'Todas as Regiões' : `${regioesSelecionadas.length} Selecionadas`;
+            document.querySelector('#dropdownEmpresa .dropdown-btn').innerHTML = empresasSelecionadas.length === document.querySelectorAll('.check-empresa').length ? 'Todas as Empresas' : `${empresasSelecionadas.length} Selecionadas`;
+
+            renderizarKpis(dadosAtuais);
+            
+            paginaAtual = 1;
+            renderizarTabela();
+        }
+
+        function renderizarKpis(dados) {
+            document.getElementById("kpiTotal").textContent = dados.length;
+            document.getElementById("kpiAtrasadas").textContent = dados.filter(i => i.atraso > 0).length;
+            document.getElementById("kpiDiasAtraso").textContent = dados.reduce((acc, i) => acc + i.atraso, 0);
+        }
+
+        function mudarPagina(novaPagina) {
+            paginaAtual = novaPagina;
+            renderizarTabela();
+        }
+
+        function renderizarTabela() {
+            const corpoTabela = document.getElementById("corpoTabela");
+            const containerPaginacao = document.getElementById("containerPaginacao");
+            corpoTabela.innerHTML = "";
+            containerPaginacao.innerHTML = "";
+
+            if (dadosAtuais.length === 0) {
+                corpoTabela.innerHTML = `<tr><td colspan="8" style="text-align: center; padding: 48px; color: var(--cor-texto-secundario);">Nenhuma entrega encontrada para a combinação de filtros.</td></tr>`;
+                return;
+            }
+
+            const totalPaginas = Math.ceil(dadosAtuais.length / itensPorPagina);
+            const inicio = (paginaAtual - 1) * itensPorPagina;
+            const fim = inicio + itensPorPagina;
+            const dadosPagina = dadosAtuais.slice(inicio, fim);
+
+            dadosPagina.forEach(item => {
+                const tr = document.createElement("tr");
+                if (item.atraso > 0) tr.classList.add("linha-atrasada");
+
+                tr.innerHTML = `
+                    <td class="coluna-check">
+                        <input type="checkbox" class="check-item check-tabela-linha" value="${item.idEntrega}">
+                    </td>
+                    <td style="font-weight: 600;">#${item.idEntrega}</td>
+                    <td>${item.transportadora}</td>
+                    <td>${item.regiao}</td>
+                    <td>${item.prazoDias}</td>
+                    <td>${item.diasReais}</td>
+                    <td style="font-weight:bold; color: ${item.atraso > 0 ? 'var(--cor-alerta)' : 'inherit'}">${item.atraso}</td>
+                    <td><span class="badge ${item.atraso > 0 ? 'badge-atraso' : 'badge-prazo'}">${item.atraso > 0 ? 'Atrasado' : 'No Prazo'}</span></td>
+                `;
+                corpoTabela.appendChild(tr);
+            });
+
+            if (totalPaginas > 1) {
+                let botoesHtml = `<button class="btn-paginacao" onclick="mudarPagina(${paginaAtual - 1})" ${paginaAtual === 1 ? 'disabled' : ''}>Anterior</button>`;
+                botoesHtml += `<span>Página ${paginaAtual} de ${totalPaginas}</span>`;
+                botoesHtml += `<button class="btn-paginacao" onclick="mudarPagina(${paginaAtual + 1})" ${paginaAtual === totalPaginas ? 'disabled' : ''}>Próxima</button>`;
+                containerPaginacao.innerHTML = botoesHtml;
+            }
+        }
+
+        // Função de Exportar para Excel (.xlsx) com AutoFiltros
+        function exportarParaExcel() {
+            if (dadosAtuais.length === 0) {
+                alert("Não há dados para exportar.");
+                return;
+            }
+
+            const dadosParaExcel = dadosAtuais.map(item => ({
+                "ID da Entrega": item.idEntrega,
+                "Transportadora": item.transportadora,
+                "Região Operacional": item.regiao,
+                "Prazo (Dias)": item.prazoDias,
+                "Tempo Real (Dias)": item.diasReais,
+                "Dias de Atraso": item.atraso,
+                "Status": item.atraso > 0 ? "Atrasado" : "No Prazo"
+            }));
+
+            const worksheet = XLSX.utils.json_to_sheet(dadosParaExcel);
+
+            // Habilita os botões de Filtro do Excel automaticamente!
+            const range = XLSX.utils.decode_range(worksheet['!ref']);
+            worksheet['!autofilter'] = { ref: XLSX.utils.encode_range(range) };
+
+            worksheet['!cols'] = [
+                { wch: 15 }, { wch: 20 }, { wch: 20 }, { wch: 15 }, { wch: 20 }, { wch: 15 }, { wch: 15 }
+            ];
+
+            const workbook = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(workbook, worksheet, "Entregas Logistich");
+
+            XLSX.writeFile(workbook, "Relatorio_Logistich.xlsx");
+        }
+    </script>
+</body>
+</html>
